@@ -1,48 +1,52 @@
 ---
-- name: Deploy Web Server
+- name: Deploy and configure a web server
   hosts: web_servers
   become: yes
   vars:
-    http_port: 80
-    document_root: /var/www/html
+    web_server_package: "nginx"  # Define the web server package to install
+    service_name: "nginx"  # Define the service name for the web server
+    web_root: "/var/www/html"  # Define the web root directory
 
   tasks:
-
-    - name: Ensure Apache is installed
+    - name: Ensure web server package is installed
       ansible.builtin.yum:
-        name: httpd
+        name: "{{ web_server_package }}"
         state: present
+      when: ansible_os_family == "RedHat"
 
-    - name: Start and enable Apache service
+    - name: Ensure web server package is installed
+      ansible.builtin.apt:
+        name: "{{ web_server_package }}"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Start and enable web server service
       ansible.builtin.service:
-        name: httpd
+        name: "{{ service_name }}"
         state: started
-        enabled: yes
+        enabled: true
 
-    - name: Create document root directory
-      ansible.builtin.file:
-        path: "{{ document_root }}"
-        state: directory
-        owner: apache
-        group: apache
-        mode: '0755'
-
-    - name: Deploy index.html to the document root
+    - name: Deploy index.html to web root
       ansible.builtin.copy:
-        content: "<html><body><h1>Welcome to the Web Server!</h1></body></html>"
-        dest: "{{ document_root }}/index.html"
-        owner: apache
-        group: apache
+        dest: "{{ web_root }}/index.html"
+        content: |
+          <html>
+          <body>
+          <h1>Welcome to the web server!</h1>
+          </body>
+          </html>
         mode: '0644'
 
-    - name: Ensure httpd is listening on the correct port
-      ansible.builtin.lineinfile:
-        path: /etc/httpd/conf/httpd.conf
-        regexp: '^Listen '
-        line: "Listen {{ http_port }}"
-        backup: yes
+    - name: Open port 80 in firewall
+      ansible.builtin.firewalld:
+        port: 80/tcp
+        permanent: true
+        state: enabled
+      when: ansible_os_family == "RedHat"
 
-    - name: Restart Apache to apply changes
-      ansible.builtin.service:
-        name: httpd
-        state: restarted
+    - name: Ensure UFW allows HTTP traffic
+      ansible.builtin.ufw:
+        rule: allow
+        name: 'WWW'
+        port: 80
+      when: ansible_os_family == "Debian"
