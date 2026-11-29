@@ -1,49 +1,65 @@
-yaml
 ---
-- name: Configure Nginx Web Server
-  hosts: web_servers
+- name: Automated Nginx Installation and Configuration
+  hosts: webservers
   become: yes
   vars:
-    nginx_package: nginx
-    default_index_file: /var/www/html/index.html
+    server_admin: "admin@example.com"
+    server_name: "www.example.com"
+    document_root: "/var/www/html"
 
   tasks:
-    # Ensure the Nginx package is installed
-    - name: Install Nginx
+    - name: Ensure Nginx is installed
       apt:
-        name: "{{ nginx_package }}"
+        name: nginx
         state: present
         update_cache: yes
 
-    # Ensure the Nginx service is running and enabled on boot
-    - name: Ensure Nginx is running
+    - name: Ensure Nginx service is enabled and started
       service:
-        name: "{{ nginx_package }}"
+        name: nginx
         state: started
-        enabled: yes
+        enabled: true
 
-    # Create a custom index.html file
-    - name: Create index.html
+    - name: Create document root directory
+      file:
+        path: "{{ document_root }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+
+    - name: Create a simple index.html for testing
       copy:
-        dest: "{{ default_index_file }}"
+        dest: "{{ document_root }}/index.html"
         content: |
-          <!DOCTYPE html>
           <html>
           <head>
-              <title>Welcome to Nginx!</title>
+            <title>Welcome to {{ server_name }}</title>
           </head>
           <body>
-              <h1>Success! The Nginx web server is installed and working!</h1>
+            <h1>Success! The Nginx server is up and running.</h1>
           </body>
           </html>
-      owner: www-data
-      group: www-data
-      mode: '0644'
+        owner: www-data
+        group: www-data
+        mode: '0644'
 
-    # Open HTTP port in the firewall
-    - name: Allow HTTP through the firewall
-      ufw:
-        rule: allow
-        name: 'Nginx HTTP'
-        port: '80'
-        proto: 'tcp'
+    - name: Configure Nginx server block
+      template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/sites-available/{{ server_name }}
+      notify: reload nginx
+
+    - name: Enable the server block by creating a symlink
+      file:
+        src: /etc/nginx/sites-available/{{ server_name }}
+        dest: /etc/nginx/sites-enabled/{{ server_name }}
+        state: link
+
+  handlers:
+    - name: reload nginx
+      service:
+        name: nginx
+        state: reloaded
+
+# Template file 'nginx.conf.j2' should be created in the 'templates' directory with appropriate Nginx configurations.
