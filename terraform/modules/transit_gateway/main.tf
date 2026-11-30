@@ -6,7 +6,7 @@ terraform {
       version = "~> 3.0"
     }
   }
-  
+
   required_version = ">= 0.12"
 }
 
@@ -14,69 +14,101 @@ provider "aws" {
   region = var.region
 }
 
-resource "aws_ec2_transit_gateway" "this" {
-  description = var.description
-
-  // Enable default route table association
-  default_route_table_association = var.default_route_table_association
-
-  // Enable default route table propagation
-  default_route_table_propagation = var.default_route_table_propagation
-
-  // Enable DNS support
-  dns_support = var.dns_support
-
-  // Enable VPN ECMP support
-  vpn_ecmp_support = var.vpn_ecmp_support
-
-  // Enable multi-region support
-  amazon_side_asn = var.amazon_side_asn
+# Defining the Transit Gateway resource
+resource "aws_ec2_transit_gateway" "example" {
+  description = var.transit_gateway_description
+  tags = {
+    Name = var.transit_gateway_name
+  }
 }
 
-output "transit_gateway_id" {
-  value = aws_ec2_transit_gateway.this.id
-  description = "The ID of the Transit Gateway"
-}
-```
+# Defining the CI/CD pipeline for Terraform deployment
+resource "aws_codepipeline" "example" {
+  name     = "TransitGatewayPipeline"
+  role_arn = var.codepipeline_role_arn
 
-```hcl
+  artifact_store {
+    location = var.s3_bucket
+    type     = "S3"
+  }
+
+  stage {
+    name = "Source"
+
+    action {
+      name             = "Source"
+      category         = "Source"
+      owner            = "AWS"
+      provider         = "CodeCommit"
+      version          = "1"
+      output_artifacts = ["source_output"]
+
+      configuration = {
+        RepositoryName = var.codecommit_repo
+        BranchName     = var.codecommit_branch
+      }
+    }
+  }
+
+  stage {
+    name = "Deploy"
+
+    action {
+      name             = "Deploy"
+      category         = "Deploy"
+      owner            = "AWS"
+      provider         = "CodeBuild"
+      version          = "1"
+      input_artifacts  = ["source_output"]
+
+      configuration = {
+        ProjectName = var.codebuild_project
+      }
+    }
+  }
+}
+
+# Variables for reusability and customization
 variable "region" {
-  description = "The AWS region to deploy the Transit Gateway"
+  description = "The AWS region to deploy resources"
+  type        = string
+  default     = "us-west-2"
+}
+
+variable "transit_gateway_description" {
+  description = "Description for the Transit Gateway"
+  type        = string
+  default     = "Example Transit Gateway"
+}
+
+variable "transit_gateway_name" {
+  description = "Name tag for the Transit Gateway"
+  type        = string
+  default     = "example-tgw"
+}
+
+variable "codepipeline_role_arn" {
+  description = "IAM Role ARN for CodePipeline"
   type        = string
 }
 
-variable "description" {
-  description = "A description for the Transit Gateway"
+variable "s3_bucket" {
+  description = "S3 bucket for storing pipeline artifacts"
   type        = string
-  default     = "My Transit Gateway"
 }
 
-variable "default_route_table_association" {
-  description = "Enable or disable automatic association with the default route table"
+variable "codecommit_repo" {
+  description = "CodeCommit repository for source code"
   type        = string
-  default     = "enable"
 }
 
-variable "default_route_table_propagation" {
-  description = "Enable or disable automatic propagation to the default route table"
+variable "codecommit_branch" {
+  description = "Branch of the CodeCommit repository"
   type        = string
-  default     = "enable"
+  default     = "main"
 }
 
-variable "dns_support" {
-  description = "Enable or disable DNS support"
+variable "codebuild_project" {
+  description = "CodeBuild project for deploying Terraform"
   type        = string
-  default     = "enable"
-}
-
-variable "vpn_ecmp_support" {
-  description = "Enable or disable VPN Equal Cost Multi-Path (ECMP) support"
-  type        = string
-  default     = "enable"
-}
-
-variable "amazon_side_asn" {
-  description = "The Autonomous System Number (ASN) for the Amazon side"
-  type        = number
-  default     = 64512
 }
