@@ -1,94 +1,82 @@
 hcl
-// Define the AWS provider
 provider "aws" {
   region = var.region
 }
 
-// Define the VPC resource
 resource "aws_vpc" "main" {
-  cidr_block           = var.vpc_cidr
-  enable_dns_support   = true
-  enable_dns_hostnames = true
+  cidr_block = var.vpc_cidr
 
   tags = {
     Name = "${var.project}-vpc"
   }
 }
 
-// Create public subnet
 resource "aws_subnet" "public" {
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = var.public_subnet_cidr
+  count                   = length(var.public_subnet_cidrs)
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = element(var.public_subnet_cidrs, count.index)
   map_public_ip_on_launch = true
-  availability_zone = data.aws_availability_zones.available.names[0]
 
   tags = {
-    Name = "${var.project}-public-subnet"
+    Name = "${var.project}-public-subnet-${count.index}"
   }
 }
 
-// Create private subnet
 resource "aws_subnet" "private" {
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = var.private_subnet_cidr
-  map_public_ip_on_launch = false
-  availability_zone = data.aws_availability_zones.available.names[1]
+  count      = length(var.private_subnet_cidrs)
+  vpc_id     = aws_vpc.main.id
+  cidr_block = element(var.private_subnet_cidrs, count.index)
 
   tags = {
-    Name = "${var.project}-private-subnet"
+    Name = "${var.project}-private-subnet-${count.index}"
   }
 }
 
-// Define security group allowing HTTP, HTTPS, and SSH
-resource "aws_security_group" "web_sg" {
+resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
 
-  ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+  tags = {
+    Name = "${var.project}-igw"
   }
+}
 
-  ingress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.main.id
 
-  ingress {
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
   }
 
   tags = {
-    Name = "${var.project}-web-sg"
+    Name = "${var.project}-public-rt"
   }
 }
 
-// Output the VPC ID
-output "vpc_id" {
-  description = "The ID of the VPC"
-  value       = aws_vpc.main.id
+resource "aws_route_table_association" "public" {
+  count          = length(var.public_subnet_cidrs)
+  subnet_id      = element(aws_subnet.public.*.id, count.index)
+  route_table_id = aws_route_table.public.id
 }
 
-// Output the Subnet IDs
-output "public_subnet_id" {
-  description = "The ID of the public subnet"
-  value       = aws_subnet.public.id
+variable "region" {
+  description = "The AWS region to create resources in"
 }
 
-output "private_subnet_id" {
-  description = "The ID of the private subnet"
-  value       = aws_subnet.private.id
+variable "project" {
+  description = "The project name for tagging resources"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block for the VPC"
+}
+
+variable "public_subnet_cidrs" {
+  description = "List of CIDR blocks for public subnets"
+  type        = list(string)
+}
+
+variable "private_subnet_cidrs" {
+  description = "List of CIDR blocks for private subnets"
+  type        = list(string)
 }
