@@ -1,0 +1,66 @@
+yaml
+---
+- name: Deploy and secure web server on Ubuntu
+  hosts: web_servers
+  become: yes  # Execute tasks with sudo privileges
+  vars:
+    web_root: /var/www/html
+    server_admin: webmaster@localhost
+    ufw_allow_ports:
+      - 80
+      - 443
+
+  tasks:
+    - name: Update and upgrade apt packages
+      apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Install necessary packages
+      apt:
+        name:
+          - apache2
+          - ufw
+          - certbot
+          - python3-certbot-apache
+        state: present
+
+    - name: Ensure Apache service is running
+      service:
+        name: apache2
+        state: started
+        enabled: yes
+
+    - name: Configure firewall to allow HTTP and HTTPS traffic
+      ufw:
+        rule: allow
+        port: "{{ item }}"
+      loop: "{{ ufw_allow_ports }}"
+
+    - name: Enable UFW firewall
+      ufw:
+        state: enabled
+
+    - name: Create a simple index.html for the web server
+      copy:
+        dest: "{{ web_root }}/index.html"
+        content: |
+          <html>
+          <head>
+            <title>Welcome to My Secure Web Server</title>
+          </head>
+          <body>
+            <h1>It works!</h1>
+          </body>
+          </html>
+
+    - name: Obtain and configure SSL certificate with Certbot
+      command: >
+        certbot --apache --non-interactive --agree-tos
+        -m "{{ server_admin }}"
+        --redirect -d example.com -d www.example.com
+
+    - name: Restart Apache to apply changes
+      service:
+        name: apache2
+        state: restarted
