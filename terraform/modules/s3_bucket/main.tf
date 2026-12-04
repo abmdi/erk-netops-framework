@@ -1,53 +1,35 @@
+hcl
+// Define the Terraform provider for AWS
 provider "aws" {
-  version = ">= 3.0"
-  region  = var.region
+  region = var.aws_region // AWS region variable
 }
 
-resource "aws_s3_bucket" "my_bucket" {
-  bucket = var.bucket_name
-
-  # Enable versioning on the S3 bucket
+// Create a module to manage an S3 Bucket
+module "s3_bucket" {
+  source        = "terraform-aws-modules/s3-bucket/aws" // Reuse existing module for best practices
+  bucket        = var.bucket_name // Bucket name passed as a variable
+  acl           = "private" // Set default ACL to private for security
+  force_destroy = true // Allow bucket deletion even if it contains objects
   versioning {
-    enabled = true
+    enabled = true // Enable versioning to protect against accidental deletions
   }
-
-  # Enforce SSL requests only
-  bucket_policy = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "EnforceSSLRequestsOnly",
-      "Effect": "Deny",
-      "Principal": "*",
-      "Action": "s3:*",
-      "Resource": [
-        "arn:aws:s3:::${var.bucket_name}/*",
-        "arn:aws:s3:::${var.bucket_name}"
-      ],
-      "Condition": {
-        "Bool": {
-          "aws:SecureTransport": "false"
-        }
-      }
-    }
-  ]
-}
-EOF
+  tags = {
+    Environment = var.environment // Tag for identifying the environment (e.g., dev, prod)
+  }
 }
 
-# Output the created bucket name
-output "bucket_name" {
-  value = aws_s3_bucket.my_bucket.id
-}
-
-# Variables required by the module
-variable "region" {
-  description = "The AWS region to deploy resources into"
+// Define input variables for the module
+variable "bucket_name" {
+  description = "The name of the S3 bucket"
   type        = string
 }
 
-variable "bucket_name" {
-  description = "The name of the S3 bucket"
+variable "aws_region" {
+  description = "The AWS region to deploy the resources"
+  type        = string
+}
+
+variable "environment" {
+  description = "The environment for which the bucket is being created"
   type        = string
 }
