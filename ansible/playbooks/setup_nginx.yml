@@ -1,27 +1,20 @@
+yaml
 ---
-- name: Setup Nginx Web Server
-  hosts: web_servers
-  become: yes
+- name: Setup and configure Nginx on Ubuntu server
+  hosts: web_servers  # Target group of servers defined in Ansible inventory
+  become: yes  # Execute tasks with elevated privileges
+
   vars:
-    nginx_package: nginx
     nginx_service: nginx
-    nginx_config_path: /etc/nginx/nginx.conf
 
   tasks:
     - name: Ensure Nginx is installed
-      yum:
-        name: "{{ nginx_package }}"
-        state: present
-      when: ansible_os_family == "RedHat"
-
-    - name: Ensure Nginx is installed
       apt:
-        name: "{{ nginx_package }}"
+        name: "{{ nginx_service }}"
         state: present
-      update_cache: yes
-      when: ansible_os_family == "Debian"
+        update_cache: yes  # Update the apt cache before installing
 
-    - name: Ensure Nginx service is started and enabled
+    - name: Ensure Nginx service is enabled and running
       service:
         name: "{{ nginx_service }}"
         state: started
@@ -29,16 +22,16 @@
 
     - name: Deploy custom Nginx configuration
       template:
-        src: templates/nginx.conf.j2
-        dest: "{{ nginx_config_path }}"
-        owner: root
-        group: root
-        mode: '0644'
-      notify:
-        - Reload Nginx
+        src: templates/nginx.conf.j2  # Template source path
+        dest: /etc/nginx/nginx.conf  # Destination path on the server
+        mode: '0644'  # Set file permissions
 
-  handlers:
-    - name: Reload Nginx
+    - name: Test Nginx configuration
+      command: nginx -t
+      register: nginx_test
+      failed_when: nginx_test.rc != 0  # Fail the play if the test fails
+
+    - name: Reload Nginx to apply configuration changes
       service:
         name: "{{ nginx_service }}"
         state: reloaded
