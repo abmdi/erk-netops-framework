@@ -1,40 +1,48 @@
-yaml
----
-- name: Setup Apache Web Server
-  hosts: webservers
+- name: Configure Apache Web Server
+  hosts: web_servers
   become: yes
   vars:
     apache_packages:
       - apache2
+    apache_service: apache2
+    apache_default_index: /var/www/html/index.html
 
   tasks:
-    - name: Ensure Apache is installed
+    # Ensure Apache packages are installed
+    - name: Install Apache packages
       apt:
         name: "{{ apache_packages }}"
         state: present
         update_cache: yes
-      tags: install
 
-    - name: Ensure Apache is started and enabled
+    # Ensure Apache service is enabled and started
+    - name: Ensure Apache service is running
       service:
-        name: apache2
+        name: "{{ apache_service }}"
         state: started
         enabled: yes
-      tags:
-        - start
-        - enable
 
-    - name: Deploy custom index.html
+    # Deploy a simple HTML page
+    - name: Create a simple index.html
       copy:
-        src: files/index.html
-        dest: /var/www/html/index.html
-        owner: www-data
-        group: www-data
-        mode: '0644'
-      tags: deploy
+        dest: "{{ apache_default_index }}"
+        content: "<html><body><h1>Welcome to Apache on Ubuntu!</h1></body></html>"
 
-    - name: Open HTTP port in the firewall
+    # Ensure UFW firewall allows HTTP traffic
+    - name: Allow HTTP traffic through the firewall
       ufw:
         rule: allow
         name: 'Apache Full'
-      tags: firewall
+        port: '80'
+        proto: 'tcp'
+
+    # Verify Apache is running and serving content
+    - name: Check Apache is serving content
+      uri:
+        url: http://localhost
+        return_content: yes
+      register: apache_content
+
+    - name: Debug Apache response
+      debug:
+        var: apache_content.content
