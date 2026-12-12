@@ -1,17 +1,17 @@
+hcl
 provider "aws" {
-  version = "~> 4.0"
-  region  = var.region
+  region = var.region
 }
 
 resource "aws_s3_bucket" "this" {
   bucket = var.bucket_name
 
-  # Enable versioning to keep track of object versions
+  # Enable versioning for the bucket
   versioning {
     enabled = true
   }
 
-  # Enable server-side encryption for objects in the bucket
+  # Set server-side encryption by default
   server_side_encryption_configuration {
     rule {
       apply_server_side_encryption_by_default {
@@ -20,23 +20,31 @@ resource "aws_s3_bucket" "this" {
     }
   }
 
-  # Define bucket policy to allow public read access
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect    = "Allow"
-        Principal = "*"
-        Action    = "s3:GetObject"
-        Resource  = "arn:aws:s3:::${var.bucket_name}/*"
-      }
-    ]
-  })
-
-  tags = var.tags
+  # Tags for the bucket
+  tags = {
+    Name        = var.bucket_name
+    Environment = var.environment
+  }
 }
 
 # Output the bucket name
 output "bucket_name" {
   value = aws_s3_bucket.this.bucket
+}
+```
+
+```hcl
+variable "region" {
+  description = "The AWS region where the S3 bucket will be created"
+  type        = string
+}
+
+variable "bucket_name" {
+  description = "The name of the S3 bucket"
+  type        = string
+}
+
+variable "environment" {
+  description = "The environment in which this resource is deployed"
+  type        = string
 }
