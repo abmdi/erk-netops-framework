@@ -1,24 +1,38 @@
+import logging
 from nornir import InitNornir
 from nornir.plugins.tasks.networking import netmiko_send_command
 from nornir.plugins.tasks.files import write_file
-from datetime import datetime
 
-def backup_configurations(task):
-    # Send command to retrieve the running configuration
+# Initialize logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+def backup_device_configuration(task):
+    """
+    This task retrieves the running configuration from a network device
+    and saves it to a local file.
+    """
+    # Send command to get the running configuration
     result = task.run(task=netmiko_send_command, command_string="show running-config")
     
-    # Format the filename with device name and current date
-    filename = f"{task.host.name}_backup_{datetime.now().strftime('%Y%m%d')}.txt"
+    # Define the backup file path based on the device name
+    backup_file_path = f"backups/{task.host.name}_running_config.txt"
     
-    # Write the configuration to a local file
-    task.run(task=write_file, content=result.result, filename=f"./backups/{filename}")
+    # Write the configuration to the file
+    task.run(task=write_file, filename=backup_file_path, content=result.result)
+    
+    # Log the backup operation
+    logger.info(f"Configuration backup complete for {task.host.name}")
 
 def main():
-    # Initialize Nornir
+    """
+    Main function to initiate Nornir and run the backup task.
+    """
+    # Initialize Nornir with default configuration file
     nr = InitNornir(config_file="config.yaml")
     
-    # Run the backup_configurations task on all devices
-    nr.run(task=backup_configurations)
+    # Run the backup task on all devices in the inventory
+    nr.run(task=backup_device_configuration)
 
 if __name__ == "__main__":
     main()
