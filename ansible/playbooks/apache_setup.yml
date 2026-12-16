@@ -1,43 +1,52 @@
 ---
 - name: Configure Apache Web Server
-  hosts: web_servers
+  hosts: webservers
   become: yes
-
   vars:
     apache_packages:
-      - httpd  # Apache package for CentOS/RHEL
+      - httpd
     apache_service: httpd
 
   tasks:
-    - name: Install Apache packages
+    - name: Ensure Apache package is installed
       yum:
         name: "{{ apache_packages }}"
-        state: present  # Ensure the package is installed
+        state: present
+      tags: apache
 
-    - name: Start and enable Apache service
+    - name: Ensure Apache service is enabled and running
       systemd:
         name: "{{ apache_service }}"
-        state: started  # Ensure the service is running
-        enabled: true   # Ensure the service is enabled on boot
+        enabled: true
+        state: started
+      tags: apache
 
     - name: Deploy custom index.html
       copy:
-        src: files/index.html  # Path to a local file on Ansible control node
-        dest: /var/www/html/index.html  # Destination path on the target node
-        mode: '0644'  # Set file permissions
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>Welcome to Apache Server</title>
+          </head>
+          <body>
+              <h1>Apache is running!</h1>
+          </body>
+          </html>
+        dest: /var/www/html/index.html
+        mode: '0644'
+      tags: apache
 
-    - name: Ensure firewall rules allow HTTP traffic
+    - name: Open HTTP port in the firewall
       firewalld:
-        port: 80/tcp  # HTTP port
+        port: 80/tcp
         permanent: true
-        state: enabled  # Ensure the rule is active
+        state: enabled
+        immediate: true
+      tags: firewall
 
-    - name: Reload firewalld
-      command: firewall-cmd --reload  # Apply the firewall changes
-      when: ansible_facts['os_family'] == "RedHat"  # Only on RedHat family systems
-
-  handlers:
-    - name: Restart Apache
+    - name: Reload firewalld to apply changes
       systemd:
-        name: "{{ apache_service }}"
-        state: restarted  # Restart the service to apply changes
+        name: firewalld
+        state: reloaded
+      tags: firewall
