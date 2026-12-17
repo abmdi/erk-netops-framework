@@ -1,76 +1,67 @@
 hcl
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 3.0"
+    }
+  }
+}
+
 provider "aws" {
-  # Configuring AWS provider to use default profile
   region = var.region
 }
 
-resource "aws_ec2_transit_gateway" "this" {
-  # Creating the AWS Transit Gateway
-  description = var.description
-  tags = {
-    Name = var.name
-  }
+resource "aws_ec2_transit_gateway" "example" {
+  description = "Example Transit Gateway"
+  
+  # Enable default route table association
+  default_route_table_association = true
+  
+  # Enable default route table propagation
+  default_route_table_propagation = true
+  
+  # Amazon side ASN
+  amazon_side_asn = var.amazon_side_asn
 }
 
-resource "aws_ec2_transit_gateway_route_table" "this" {
-  # Creating a route table for the Transit Gateway
-  transit_gateway_id = aws_ec2_transit_gateway.this.id
+resource "aws_ec2_transit_gateway_vpc_attachment" "example" {
+  vpc_id              = var.vpc_id
+  transit_gateway_id  = aws_ec2_transit_gateway.example.id
+  subnet_ids          = var.subnet_ids
 
-  tags = {
-    Name = "${var.name}-route-table"
-  }
+  # Configure the VPC attachment options
+  transit_gateway_default_route_table_association = true
+  transit_gateway_default_route_table_propagation = true
 }
 
-resource "aws_ec2_transit_gateway_vpc_attachment" "this" {
-  # Attaching a VPC to the Transit Gateway
-  subnet_ids         = var.subnet_ids
-  transit_gateway_id = aws_ec2_transit_gateway.this.id
-  vpc_id             = var.vpc_id
-
-  tags = {
-    Name = "${var.name}-vpc-attachment"
-  }
+resource "aws_ec2_transit_gateway_route_table" "example" {
+  transit_gateway_id = aws_ec2_transit_gateway.example.id
 }
 
-resource "aws_ec2_transit_gateway_route" "this" {
-  # Adding a route to the Transit Gateway route table
-  destination_cidr_block         = var.destination_cidr_block
-  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.this.id
-  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.this.id
+resource "aws_ec2_transit_gateway_route" "example" {
+  destination_cidr_block = "0.0.0.0/0"
+  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.example.id
+  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.example.id
 }
 
 variable "region" {
-  # AWS region to deploy resources
-  description = "The AWS region to deploy resources in"
+  description = "AWS Region"
   type        = string
 }
 
-variable "name" {
-  # Name tag for resources
-  description = "Name tag for the Transit Gateway resources"
-  type        = string
-}
-
-variable "description" {
-  # Description for the Transit Gateway
-  description = "Description for the Transit Gateway"
-  type        = string
+variable "amazon_side_asn" {
+  description = "The ASN for the Amazon side of the gateway"
+  type        = number
+  default     = 64512
 }
 
 variable "vpc_id" {
-  # VPC ID to attach to the Transit Gateway
-  description = "The ID of the VPC to attach to the Transit Gateway"
+  description = "The ID of the VPC"
   type        = string
 }
 
 variable "subnet_ids" {
-  # Subnet IDs for VPC attachment
-  description = "List of subnet IDs for the VPC attachment"
+  description = "A list of subnet IDs to attach to the transit gateway"
   type        = list(string)
-}
-
-variable "destination_cidr_block" {
-  # CIDR block for the route
-  description = "Destination CIDR block for the Transit Gateway route"
-  type        = string
 }
