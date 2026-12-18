@@ -1,67 +1,55 @@
 hcl
-terraform {
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 3.0"
-    }
-  }
-}
-
 provider "aws" {
-  region = var.region
+  version = "~> 4.0"
+  region  = var.region  // AWS region to deploy resources
 }
 
 resource "aws_ec2_transit_gateway" "example" {
-  description = "Example Transit Gateway"
-  
-  # Enable default route table association
-  default_route_table_association = true
-  
-  # Enable default route table propagation
-  default_route_table_propagation = true
-  
-  # Amazon side ASN
-  amazon_side_asn = var.amazon_side_asn
-}
+  description = var.transit_gateway_description  // Description for the Transit Gateway
 
-resource "aws_ec2_transit_gateway_vpc_attachment" "example" {
-  vpc_id              = var.vpc_id
-  transit_gateway_id  = aws_ec2_transit_gateway.example.id
-  subnet_ids          = var.subnet_ids
-
-  # Configure the VPC attachment options
-  transit_gateway_default_route_table_association = true
-  transit_gateway_default_route_table_propagation = true
-}
-
-resource "aws_ec2_transit_gateway_route_table" "example" {
-  transit_gateway_id = aws_ec2_transit_gateway.example.id
-}
-
-resource "aws_ec2_transit_gateway_route" "example" {
-  destination_cidr_block = "0.0.0.0/0"
-  transit_gateway_route_table_id = aws_ec2_transit_gateway_route_table.example.id
-  transit_gateway_attachment_id  = aws_ec2_transit_gateway_vpc_attachment.example.id
+  amazon_side_asn          = var.amazon_side_asn  // ASN for the AWS side
+  auto_accept_shared_attachments = var.auto_accept_shared_attachments  // Automatically accept cross-account attachments
+  default_route_table_association = var.default_route_table_association  // Enable default route table association
+  default_route_table_propagation = var.default_route_table_propagation  // Enable default route table propagation
+  dns_support                   = var.dns_support  // DNS support for the Transit Gateway
+  vpn_ecmp_support              = var.vpn_ecmp_support  // VPN Equal Cost Multi-Path (ECMP) support
 }
 
 variable "region" {
-  description = "AWS Region"
-  type        = string
+  description = "The AWS region to deploy resources"
+}
+
+variable "transit_gateway_description" {
+  description = "The description of the Transit Gateway"
+  default     = "Example Transit Gateway"
 }
 
 variable "amazon_side_asn" {
   description = "The ASN for the Amazon side of the gateway"
-  type        = number
   default     = 64512
 }
 
-variable "vpc_id" {
-  description = "The ID of the VPC"
-  type        = string
+variable "auto_accept_shared_attachments" {
+  description = "Whether to automatically accept shared attachments"
+  default     = "disable"
 }
 
-variable "subnet_ids" {
-  description = "A list of subnet IDs to attach to the transit gateway"
-  type        = list(string)
+variable "default_route_table_association" {
+  description = "Whether to enable default route table association"
+  default     = "enable"
+}
+
+variable "default_route_table_propagation" {
+  description = "Whether to enable default route table propagation"
+  default     = "enable"
+}
+
+variable "dns_support" {
+  description = "Whether to enable DNS support"
+  default     = "enable"
+}
+
+variable "vpn_ecmp_support" {
+  description = "Whether to enable VPN ECMP support"
+  default     = "enable"
 }
