@@ -1,52 +1,44 @@
+yaml
 ---
-- name: Configure Apache Web Server
+- name: Setup and configure Apache web server
   hosts: webservers
-  become: yes
+  become: yes  # Use privilege escalation to perform tasks requiring root permissions
   vars:
     apache_packages:
-      - httpd
-    apache_service: httpd
+      - httpd  # Package name for Apache on RHEL/CentOS
+    service_name: httpd  # Service name for Apache on RHEL/CentOS
+    document_root: /var/www/html  # Default document root for Apache
 
   tasks:
-    - name: Ensure Apache package is installed
+    - name: Ensure Apache is installed
       yum:
         name: "{{ apache_packages }}"
-        state: present
-      tags: apache
+        state: present  # Ensure the packages are installed
 
-    - name: Ensure Apache service is enabled and running
+    - name: Start and enable Apache service
       systemd:
-        name: "{{ apache_service }}"
-        enabled: true
-        state: started
-      tags: apache
+        name: "{{ service_name }}"
+        state: started  # Ensure the service is running
+        enabled: true  # Enable the service to start at boot
 
-    - name: Deploy custom index.html
+    - name: Deploy index.html to document root
       copy:
-        content: |
-          <!DOCTYPE html>
-          <html>
-          <head>
-              <title>Welcome to Apache Server</title>
-          </head>
-          <body>
-              <h1>Apache is running!</h1>
-          </body>
-          </html>
-        dest: /var/www/html/index.html
-        mode: '0644'
-      tags: apache
+        content: "<html><body><h1>Welcome to Apache Server</h1></body></html>"
+        dest: "{{ document_root }}/index.html"
+        owner: apache  # Set the owner of the file
+        group: apache  # Set the group of the file
+        mode: '0644'  # Set the file permissions
 
     - name: Open HTTP port in the firewall
       firewalld:
         port: 80/tcp
         permanent: true
         state: enabled
-        immediate: true
-      tags: firewall
+      notify:
+        - Restart apache
 
-    - name: Reload firewalld to apply changes
+  handlers:
+    - name: Restart apache
       systemd:
-        name: firewalld
-        state: reloaded
-      tags: firewall
+        name: "{{ service_name }}"
+        state: restarted  # Restart the service to apply changes
