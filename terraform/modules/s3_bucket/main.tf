@@ -1,9 +1,8 @@
-hcl
 provider "aws" {
   region = var.region
 }
 
-resource "aws_s3_bucket" "this" {
+resource "aws_s3_bucket" "my_bucket" {
   bucket = var.bucket_name
 
   # Enable versioning for the bucket
@@ -11,7 +10,7 @@ resource "aws_s3_bucket" "this" {
     enabled = true
   }
 
-  # Set server-side encryption by default
+  # Enable server-side encryption by default using S3 managed keys (SSE-S3)
   server_side_encryption_configuration {
     rule {
       apply_server_side_encryption_by_default {
@@ -20,23 +19,31 @@ resource "aws_s3_bucket" "this" {
     }
   }
 
-  # Tags for the bucket
+  # Secure the bucket by only allowing HTTPS requests
+  bucket_policy = <<POLICY
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowSSLRequestsOnly",
+      "Action": "s3:*",
+      "Effect": "Deny",
+      "Resource": "arn:aws:s3:::${var.bucket_name}/*",
+      "Condition": {
+        "Bool": {
+          "aws:SecureTransport": "false"
+        }
+      },
+      "Principal": "*"
+    }
+  ]
+}
+POLICY
+
   tags = {
     Name        = var.bucket_name
     Environment = var.environment
   }
-}
-
-# Output the bucket name
-output "bucket_name" {
-  value = aws_s3_bucket.this.bucket
-}
-```
-
-```hcl
-variable "region" {
-  description = "The AWS region where the S3 bucket will be created"
-  type        = string
 }
 
 variable "bucket_name" {
@@ -44,7 +51,14 @@ variable "bucket_name" {
   type        = string
 }
 
-variable "environment" {
-  description = "The environment in which this resource is deployed"
+variable "region" {
+  description = "The AWS region to deploy the bucket in"
   type        = string
+  default     = "us-east-1"
+}
+
+variable "environment" {
+  description = "The environment for which this bucket is provisioned"
+  type        = string
+  default     = "dev"
 }
