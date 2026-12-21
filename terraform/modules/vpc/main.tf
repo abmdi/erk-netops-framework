@@ -1,8 +1,33 @@
 hcl
-// Define a module for creating a VPC in AWS
+// Define a Terraform module for creating an AWS VPC
 
-variable "vpc_name" {
-  description = "The name of the VPC"
+// Specify the required provider
+provider "aws" {
+  region = var.region // Use the region specified in variables
+}
+
+// Define the VPC resource
+resource "aws_vpc" "main" {
+  cidr_block = var.cidr_block // Use the CIDR block specified in variables
+
+  // Enable DNS support and hostnames
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+
+  tags = {
+    Name = var.vpc_name // Tag the VPC with a name
+  }
+}
+
+// Define output to get VPC ID
+output "vpc_id" {
+  value = aws_vpc.main.id // Output the VPC ID
+  description = "The ID of the created VPC"
+}
+
+// Define variables for the module
+variable "region" {
+  description = "The AWS region to create the VPC in"
   type        = string
 }
 
@@ -11,35 +36,10 @@ variable "cidr_block" {
   type        = string
 }
 
-variable "enable_dns_support" {
-  description = "A boolean flag to enable/disable DNS support"
-  type        = bool
-  default     = true
+variable "vpc_name" {
+  description = "The name to assign to the VPC"
+  type        = string
 }
+```
 
-variable "enable_dns_hostnames" {
-  description = "A boolean flag to enable/disable DNS hostnames"
-  type        = bool
-  default     = true
-}
-
-provider "aws" {
-  region = var.aws_region
-}
-
-// Create a VPC with the specified CIDR block
-resource "aws_vpc" "main" {
-  cidr_block           = var.cidr_block
-  enable_dns_support   = var.enable_dns_support
-  enable_dns_hostnames = var.enable_dns_hostnames
-
-  tags = {
-    Name = var.vpc_name
-  }
-}
-
-// Output the VPC ID
-output "vpc_id" {
-  description = "The ID of the VPC"
-  value       = aws_vpc.main.id
-}
+This Terraform module creates an AWS VPC and outputs its ID. It includes variables for region, CIDR block, and VPC name, making it reusable and adaptable for different environments.
