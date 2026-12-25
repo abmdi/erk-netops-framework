@@ -1,21 +1,45 @@
+hcl
+// Define the Terraform provider for AWS
 provider "aws" {
-  # Use the default AWS profile for authentication
-  version = "~> 3.0"
+  region = var.region
 }
 
+// Define the S3 bucket module
 module "s3_bucket" {
-  source = "./s3_bucket"
+  source = "./modules/s3_bucket"
 
-  # Bucket name must be unique across all AWS accounts
-  name_prefix = "erk-netops"
-  enable_versioning = true
-  enable_logging = true
+  // Pass in required variables
+  bucket_name = var.bucket_name
+  versioning  = var.versioning
 }
 
-resource "aws_s3_bucket" "this" {
-  bucket = "${module.s3_bucket.name_prefix}-${random_id.bucket_id.hex}"
+// Declare variables for the S3 bucket
+variable "region" {
+  description = "The AWS region to deploy resources"
+  type        = string
+}
 
-  # Enable server-side encryption using AES-256
+variable "bucket_name" {
+  description = "The name of the S3 bucket"
+  type        = string
+}
+
+variable "versioning" {
+  description = "Enable versioning for the S3 bucket"
+  type        = bool
+  default     = false
+}
+
+// Create the S3 bucket resource
+resource "aws_s3_bucket" "this" {
+  bucket = var.bucket_name
+
+  // Enable versioning if set to true
+  versioning {
+    enabled = var.versioning
+  }
+
+  // Enforce encryption by default
   server_side_encryption_configuration {
     rule {
       apply_server_side_encryption_by_default {
@@ -24,49 +48,17 @@ resource "aws_s3_bucket" "this" {
     }
   }
 
-  # Enable versioning if specified
-  versioning {
-    enabled = var.enable_versioning
-  }
-
-  # Enable access logging if specified
-  logging {
-    target_bucket = var.logging_bucket_id
-    target_prefix = "${module.s3_bucket.name_prefix}-logs/"
-  }
-
-  # Block public access to the bucket
+  // Enable public access block to prevent public access
   block_public_access {
-    block_public_acls       = true
-    ignore_public_acls      = true
-    block_public_policy     = true
+    block_public_acls   = true
+    block_public_policy = true
+    ignore_public_acls  = true
     restrict_public_buckets = true
   }
 }
 
-resource "random_id" "bucket_id" {
-  byte_length = 4
-}
-
-variable "name_prefix" {
-  description = "Prefix used for the S3 bucket name"
-  type        = string
-}
-
-variable "enable_versioning" {
-  description = "Boolean flag to enable versioning on the bucket"
-  type        = bool
-  default     = false
-}
-
-variable "enable_logging" {
-  description = "Boolean flag to enable access logging on the bucket"
-  type        = bool
-  default     = false
-}
-
-variable "logging_bucket_id" {
-  description = "The ID of the S3 bucket to store access logs"
-  type        = string
-  default     = ""
+// Output the bucket name
+output "bucket_name" {
+  description = "The name of the created S3 bucket"
+  value       = aws_s3_bucket.this.bucket
 }
