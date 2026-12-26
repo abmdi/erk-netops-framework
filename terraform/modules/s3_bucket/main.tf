@@ -1,45 +1,27 @@
 hcl
-// Define the Terraform provider for AWS
+// Define the provider
 provider "aws" {
   region = var.region
 }
 
-// Define the S3 bucket module
+// Define the module for creating an S3 bucket
 module "s3_bucket" {
   source = "./modules/s3_bucket"
 
-  // Pass in required variables
   bucket_name = var.bucket_name
-  versioning  = var.versioning
+  region      = var.region
 }
 
-// Declare variables for the S3 bucket
-variable "region" {
-  description = "The AWS region to deploy resources"
-  type        = string
-}
-
-variable "bucket_name" {
-  description = "The name of the S3 bucket"
-  type        = string
-}
-
-variable "versioning" {
-  description = "Enable versioning for the S3 bucket"
-  type        = bool
-  default     = false
-}
-
-// Create the S3 bucket resource
+// Main S3 bucket resource
 resource "aws_s3_bucket" "this" {
   bucket = var.bucket_name
 
-  // Enable versioning if set to true
+  // Enable versioning on the bucket
   versioning {
-    enabled = var.versioning
+    enabled = true
   }
 
-  // Enforce encryption by default
+  // Enable default server-side encryption
   server_side_encryption_configuration {
     rule {
       apply_server_side_encryption_by_default {
@@ -48,17 +30,13 @@ resource "aws_s3_bucket" "this" {
     }
   }
 
-  // Enable public access block to prevent public access
-  block_public_access {
-    block_public_acls   = true
-    block_public_policy = true
-    ignore_public_acls  = true
-    restrict_public_buckets = true
+  tags = {
+    Name        = var.bucket_name
+    Environment = var.environment
   }
 }
 
 // Output the bucket name
 output "bucket_name" {
-  description = "The name of the created S3 bucket"
-  value       = aws_s3_bucket.this.bucket
+  value = aws_s3_bucket.this.bucket
 }
