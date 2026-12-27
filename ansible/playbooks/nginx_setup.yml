@@ -2,40 +2,55 @@ yaml
 ---
 - name: Configure Nginx on Ubuntu Server
   hosts: web_servers
-  become: yes  # Elevate privileges to install packages
+  become: yes
   vars:
-    nginx_user: www-data
-    nginx_group: www-data
-    nginx_conf_path: /etc/nginx/sites-available/default
+    nginx_package: nginx
+    nginx_service: nginx
+    web_root: /var/www/html
+    index_file: index.html
+    welcome_message: "Welcome to your Nginx Server!"
 
   tasks:
-    - name: Ensure Nginx is installed
+    # Ensure Nginx is installed
+    - name: Install Nginx
       apt:
-        name: nginx
+        name: "{{ nginx_package }}"
         state: present
-        update_cache: yes  # Refresh the package cache
+        update_cache: yes
 
-    - name: Ensure Nginx service is enabled and running
+    # Ensure Nginx service is enabled and running
+    - name: Ensure Nginx is running
       service:
-        name: nginx
+        name: "{{ nginx_service }}"
         state: started
-        enabled: yes
+        enabled: true
 
-    - name: Configure Nginx
-      template:
-        src: templates/nginx.j2  # Template file for Nginx configuration
-        dest: "{{ nginx_conf_path }}"
-        owner: "{{ nginx_user }}"
-        group: "{{ nginx_group }}"
+    # Create a custom index.html file
+    - name: Create custom index.html
+      copy:
+        dest: "{{ web_root }}/{{ index_file }}"
+        content: "{{ welcome_message }}"
+        owner: www-data
+        group: www-data
         mode: '0644'
 
-    - name: Test Nginx configuration
-      command: nginx -t
-      notify:  # Trigger handlers if the command changes state
-        - restart nginx
+    # Ensure UFW is allowing Nginx traffic
+    - name: Allow Nginx HTTP traffic through UFW
+      ufw:
+        rule: allow
+        name: "Nginx HTTP"
+        state: enabled
 
-  handlers:
-    - name: restart nginx
-      service:
-        name: nginx
-        state: restarted
+    # Verify Nginx is serving the custom page
+    - name: Verify Nginx is serving the custom page
+      uri:
+        url: http://localhost/
+        return_content: yes
+      register: webpage
+
+    - name: Check webpage content
+      assert:
+        that:
+          - "webpage.content.find(welcome_message) != -1"
+        fail_msg: "Nginx is not serving the custom welcome message!"
+        success_msg: "Nginx is successfully serving the custom welcome message!"
