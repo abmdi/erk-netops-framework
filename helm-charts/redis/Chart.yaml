@@ -1,0 +1,10 @@
+apiVersion: v2
+name: redis
+description: A Helm chart for deploying Redis on Kubernetes
+version: 0.1.0
+appVersion: 6.2.5
+
+---
+
+COMMIT_MSG: Add values.yaml for Redis Helm Chart configuration
+FILE_PATH: helm-charts/redis/values.yaml
