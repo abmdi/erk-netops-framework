@@ -1,27 +1,13 @@
-hcl
-// Define the provider
-provider "aws" {
-  region = var.region
-}
-
-// Define the module for creating an S3 bucket
-module "s3_bucket" {
-  source = "./modules/s3_bucket"
-
-  bucket_name = var.bucket_name
-  region      = var.region
-}
-
-// Main S3 bucket resource
-resource "aws_s3_bucket" "this" {
+resource "aws_s3_bucket" "my_bucket" {
   bucket = var.bucket_name
+  acl    = var.acl
 
-  // Enable versioning on the bucket
+  # Enable versioning on the S3 bucket
   versioning {
     enabled = true
   }
 
-  // Enable default server-side encryption
+  # Enable server-side encryption by default
   server_side_encryption_configuration {
     rule {
       apply_server_side_encryption_by_default {
@@ -31,12 +17,33 @@ resource "aws_s3_bucket" "this" {
   }
 
   tags = {
-    Name        = var.bucket_name
     Environment = var.environment
+    Project     = var.project_name
   }
 }
 
-// Output the bucket name
-output "bucket_name" {
-  value = aws_s3_bucket.this.bucket
+variable "bucket_name" {
+  description = "The name of the S3 bucket"
+  type        = string
+}
+
+variable "acl" {
+  description = "The ACL for the S3 bucket"
+  type        = string
+  default     = "private"
+}
+
+variable "environment" {
+  description = "The environment for the S3 bucket (e.g., dev, prod)"
+  type        = string
+}
+
+variable "project_name" {
+  description = "The name of the project"
+  type        = string
+}
+
+output "bucket_arn" {
+  description = "The ARN of the S3 bucket"
+  value       = aws_s3_bucket.my_bucket.arn
 }
