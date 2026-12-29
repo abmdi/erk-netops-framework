@@ -1,10 +1,9 @@
 apiVersion: v2
 name: nginx-ingress
-description: A Helm chart for Nginx Ingress Controller
+description: A Helm chart for Kubernetes to deploy Nginx ingress controller
 version: 1.0.0
-appVersion: "1.0"
-
+appVersion: "1.2.0"
 ---
 
-COMMIT_MSG: Add values file for customizing Nginx Ingress deployment
+COMMIT_MSG: Provide values file for configurable Nginx ingress deployment
 FILE_PATH: helm/nginx-ingress/values.yaml
