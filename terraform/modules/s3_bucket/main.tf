@@ -1,49 +1,52 @@
-resource "aws_s3_bucket" "my_bucket" {
-  bucket = var.bucket_name
-  acl    = var.acl
-
-  # Enable versioning on the S3 bucket
-  versioning {
-    enabled = true
-  }
-
-  # Enable server-side encryption by default
-  server_side_encryption_configuration {
-    rule {
-      apply_server_side_encryption_by_default {
-        sse_algorithm = "AES256"
-      }
-    }
-  }
-
-  tags = {
-    Environment = var.environment
-    Project     = var.project_name
-  }
-}
-
+hcl
+// Define the module for creating an S3 bucket with versioning enabled
 variable "bucket_name" {
   description = "The name of the S3 bucket"
   type        = string
 }
 
-variable "acl" {
-  description = "The ACL for the S3 bucket"
+variable "region" {
+  description = "The AWS region where the bucket will be created"
   type        = string
-  default     = "private"
+  default     = "us-east-1"
 }
 
-variable "environment" {
-  description = "The environment for the S3 bucket (e.g., dev, prod)"
-  type        = string
+provider "aws" {
+  region = var.region
 }
 
-variable "project_name" {
-  description = "The name of the project"
-  type        = string
+resource "aws_s3_bucket" "this" {
+  bucket = var.bucket_name
+
+  // Enable versioning on the bucket
+  versioning {
+    enabled = true
+  }
+
+  // Enforce SSL connection to the bucket
+  bucket_policy = jsonencode({
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid":       "EnforceSSLOnlyAccess",
+        "Effect":    "Deny",
+        "Principal": "*",
+        "Action":    "s3:*",
+        "Resource": [
+          "arn:aws:s3:::${var.bucket_name}",
+          "arn:aws:s3:::${var.bucket_name}/*"
+        ],
+        "Condition": {
+          "Bool": {
+            "aws:SecureTransport": "false"
+          }
+        }
+      }
+    ]
+  })
 }
 
-output "bucket_arn" {
-  description = "The ARN of the S3 bucket"
-  value       = aws_s3_bucket.my_bucket.arn
+output "bucket_id" {
+  description = "The ID of the created S3 bucket"
+  value       = aws_s3_bucket.this.id
 }
