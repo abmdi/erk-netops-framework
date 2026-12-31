@@ -1,86 +1,78 @@
 provider "aws" {
-  version = "~> 3.0"
-  region  = var.region
+  region = var.region
 }
 
 resource "aws_ec2_transit_gateway" "example" {
-  description = var.description
+  description = "Example Transit Gateway"
+  
+  // Optionally specify Amazon side ASN
+  amazon_side_asn = var.amazon_side_asn
 
-  // Automatically accept shared attachments
-  auto_accept_shared_attachments = var.auto_accept_shared_attachments
-
-  // Default route table association and propagation
+  // Enable default route propagation
   default_route_table_association = var.default_route_table_association
+
+  // Enable propagation to default route table
   default_route_table_propagation = var.default_route_table_propagation
 
-  // DNS support for the transit gateway
+  // Specify DNS support for the Transit Gateway
   dns_support = var.dns_support
 
-  // Multicast support for the transit gateway
-  multicast_support = var.multicast_support
-}
+  // Enable VPN ECMP support
+  vpn_ecmp_support = var.vpn_ecmp_support
 
-resource "aws_ec2_transit_gateway_route_table" "example" {
-  transit_gateway_id = aws_ec2_transit_gateway.example.id
-}
+  // Enable auto accept shared attachments
+  auto_accept_shared_attachments = var.auto_accept_shared_attachments
 
-resource "aws_ec2_transit_gateway_vpc_attachment" "example" {
-  transit_gateway_id = aws_ec2_transit_gateway.example.id
-  vpc_id             = var.vpc_id
-  subnet_ids         = var.subnet_ids
-
-  // Tags for the VPC attachment
-  tags = {
-    Name = "example-attachment"
-  }
+  // Tags for the resource
+  tags = var.tags
 }
 
 variable "region" {
-  description = "The AWS region to deploy resources in"
+  description = "The AWS region to deploy the Transit Gateway"
   type        = string
+  default     = "us-east-1"
 }
 
-variable "description" {
-  description = "Description for the Transit Gateway"
-  type        = string
-}
-
-variable "auto_accept_shared_attachments" {
-  description = "Whether to automatically accept shared attachments"
-  type        = string
-  default     = "enable"
+variable "amazon_side_asn" {
+  description = "The Autonomous System Number (ASN) for the Amazon side of the Gateway"
+  type        = number
+  default     = 64512
 }
 
 variable "default_route_table_association" {
-  description = "Whether to enable default route table association"
+  description = "Whether resource attachments are associated with the default route table"
   type        = string
   default     = "enable"
 }
 
 variable "default_route_table_propagation" {
-  description = "Whether to enable default route table propagation"
+  description = "Whether resource attachments automatically propagate routes to the default propagation route table"
   type        = string
   default     = "enable"
 }
 
 variable "dns_support" {
-  description = "Whether to enable DNS support"
+  description = "Whether DNS support is enabled for the Transit Gateway"
   type        = string
   default     = "enable"
 }
 
-variable "multicast_support" {
-  description = "Whether to enable multicast support"
+variable "vpn_ecmp_support" {
+  description = "Whether VPN Equal Cost Multipath Protocol support is enabled"
+  type        = string
+  default     = "enable"
+}
+
+variable "auto_accept_shared_attachments" {
+  description = "Whether resource attachments from AWS Resource Access Manager are automatically accepted"
   type        = string
   default     = "disable"
 }
 
-variable "vpc_id" {
-  description = "The ID of the VPC to attach to the Transit Gateway"
-  type        = string
-}
-
-variable "subnet_ids" {
-  description = "The IDs of the subnets to attach to the Transit Gateway"
-  type        = list(string)
+variable "tags" {
+  description = "A mapping of tags to assign to the resource"
+  type        = map(string)
+  default     = {
+    Name = "Example-Transit-Gateway"
+  }
 }
