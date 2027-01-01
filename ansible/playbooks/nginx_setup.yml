@@ -1,4 +1,3 @@
-yaml
 ---
 - name: Configure Nginx on Ubuntu Server
   hosts: web_servers
@@ -6,51 +5,29 @@ yaml
   vars:
     nginx_package: nginx
     nginx_service: nginx
-    web_root: /var/www/html
-    index_file: index.html
-    welcome_message: "Welcome to your Nginx Server!"
 
   tasks:
-    # Ensure Nginx is installed
-    - name: Install Nginx
+    - name: Ensure Nginx is installed
       apt:
         name: "{{ nginx_package }}"
         state: present
         update_cache: yes
 
-    # Ensure Nginx service is enabled and running
-    - name: Ensure Nginx is running
+    - name: Ensure Nginx service is started and enabled
       service:
         name: "{{ nginx_service }}"
         state: started
-        enabled: true
+        enabled: yes
 
-    # Create a custom index.html file
-    - name: Create custom index.html
-      copy:
-        dest: "{{ web_root }}/{{ index_file }}"
-        content: "{{ welcome_message }}"
-        owner: www-data
-        group: www-data
+    - name: Deploy Nginx configuration file
+      template:
+        src: templates/nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
         mode: '0644'
+      notify: Restart Nginx
 
-    # Ensure UFW is allowing Nginx traffic
-    - name: Allow Nginx HTTP traffic through UFW
-      ufw:
-        rule: allow
-        name: "Nginx HTTP"
-        state: enabled
-
-    # Verify Nginx is serving the custom page
-    - name: Verify Nginx is serving the custom page
-      uri:
-        url: http://localhost/
-        return_content: yes
-      register: webpage
-
-    - name: Check webpage content
-      assert:
-        that:
-          - "webpage.content.find(welcome_message) != -1"
-        fail_msg: "Nginx is not serving the custom welcome message!"
-        success_msg: "Nginx is successfully serving the custom welcome message!"
+  handlers:
+    - name: Restart Nginx
+      service:
+        name: "{{ nginx_service }}"
+        state: restarted
